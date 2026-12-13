@@ -12,6 +12,7 @@ import { ShelfPage } from './pages/ShelfPage'
 import { RoutinePage } from './pages/RoutinePage'
 import { ProductPage } from './pages/ProductPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { ProgressPage } from './pages/ProgressPage'
 
 // how long the butterfly's entrance plays before the app shows, and its fade
 const INTRO_MS = 2000
@@ -89,6 +90,7 @@ function Ready() {
         <Route path="/" element={<TodayPage />} />
         <Route path="/shelf" element={<ShelfPage />} />
         <Route path="/routine" element={<RoutinePage />} />
+        <Route path="/progress" element={<ProgressPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

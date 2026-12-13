@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { supabase } from '../lib/supabase'
 import { mock } from '../lib/mock'
@@ -9,10 +10,14 @@ import { Logo } from '../components/Logo'
 export function SettingsPage() {
   const { session } = useAuth()
   const [theme, setTheme] = useState<ThemePref>(getThemePref())
+  const go = useNavigate()
 
   return (
     <div className="page">
-      <div className="topbar"><h1>Settings</h1></div>
+      <div className="topbar">
+        <button className="icon-btn" onClick={() => go(-1)} aria-label="Back"><Icon name="back" /></button>
+        <h1>Settings</h1>
+      </div>
 
       <section className="card stack">
         <h2>Look</h2>

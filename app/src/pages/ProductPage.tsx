@@ -1,31 +1,41 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { mock } from '../lib/mock'
 import { shrink, usePhotoUrl } from '../lib/photos'
 import { today } from '../lib/dates'
-import { CATEGORIES, productIcon, type Filled } from '../lib/products'
+import { CATEGORIES, productIcon, type Filled, type Found } from '../lib/products'
 import { daysLabel, SLOTS } from '../lib/routine'
 import { Icon, IconTile, TONES } from '../components/Icon'
 import { TopBar, useConfirm, useToast } from '../components/Ui'
+import { useAiConsent } from '../components/useAiConsent'
 import type { Category, Product, Tone } from '../lib/types'
 
 // Icons a product can wear when it has no photo: the product kinds first, then a few friendly extras.
 const PICKABLE = ['cleanser', 'toner', 'serum', 'moisturizer', 'sunscreen', 'treatment', 'exfoliant', 'mask', 'oil', 'eye', 'lip', 'other',
   'water', 'leaf', 'sparkle', 'sun', 'moon', 'heart', 'butterfly', 'mirror']
-const CONSENT = 'dewly.aiConsent'
-// the fields a photo can fill
+// the fields a photo or a web search can fill
 const FILLABLE = ['name', 'brand', 'category', 'size', 'ingredients', 'notes'] as const
 type Fillable = (typeof FILLABLE)[number]
+type Source = 'photo' | 'web'
+type Note = { ok: boolean; text: string; link?: string }
+const host = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+const empty = (v: unknown) => v === undefined || v === null || v === ''
 
-/** Add or edit a product. A photo of it fills in the details; check them, then save. */
+/** Add or edit a product. A photo of it (or a search online by name) fills in the details; check them, then save. */
 export function ProductPage() {
   const { id } = useParams()
   const isNew = id === 'new'
-  const { data, aiUsage, saveProduct, deleteProduct, fillFromPhotos } = useStore()
+  const { data, aiUsage, saveProduct, deleteProduct, fillFromPhotos, lookUp } = useStore()
   const go = useNavigate()
   const toast = useToast()
   const confirm = useConfirm()
+  const agreed = useAiConsent()
   const old = data.products.find((p) => p.id === id)
   const [p, setP] = useState<Partial<Product>>(() => old ?? { category: 'other', tone: 'peach', started_on: null })
   // the product's own photo: undefined = unchanged, a Blob = new, null = removed
@@ -34,8 +44,10 @@ export function ProductPage() {
   // extra photos (the back, the side) that only help the read; they aren't kept
   const [extra, setExtra] = useState<Blob[]>([])
   const [reading, setReading] = useState(false)
-  const [readNote, setReadNote] = useState<{ ok: boolean; text: string } | null>(null)
-  const [filled, setFilled] = useState<Set<Fillable>>(new Set())
+  const [searching, setSearching] = useState(false)
+  const [readNote, setReadNote] = useState<Note | null>(null)
+  // which fields Dewly filled, and from where (they lose the tag once edited)
+  const [filled, setFilled] = useState<Map<Fillable, Source>>(new Map())
   const touched = useRef(new Set<Fillable>())
   const [busy, setBusy] = useState(false)
   const camera = useRef<HTMLInputElement>(null)
@@ -52,7 +64,7 @@ export function ProductPage() {
     if ((FILLABLE as readonly string[]).includes(k)) {
       touched.current.add(k as Fillable)
       setFilled((f) => {
-        const n = new Set(f)
+        const n = new Map(f)
         n.delete(k as Fillable)
         return n
       })
@@ -72,16 +84,51 @@ export function ProductPage() {
   const steps = old ? data.steps.filter((s) => s.product_id === old.id) : []
   const hasPhoto = photo === undefined ? !!old?.photo_path : !!photo
 
-  async function read(photos: Blob[]) {
-    if (!mock && localStorage.getItem(CONSENT) !== 'yes') {
-      const ok = await confirm({
-        title: 'Fill in from the photo?',
-        body: 'The photo is sent to Claude, an AI by Anthropic, to read the label. Only product photos you take here are sent.',
-        yes: 'Read it',
-      })
-      if (!ok) return
-      localStorage.setItem(CONSENT, 'yes')
+  const working = reading || searching
+
+  /** Look the product up online and fill what's still empty. `base` is the form as it stands (or is about to). */
+  async function search(base: Partial<Product>, auto = false) {
+    const name = (base.name ?? '').trim()
+    if (!name || (!auto && !(await agreed()))) return
+    setSearching(true)
+    if (!auto) setReadNote(null)
+    try {
+      // a picture is fetched only when there isn't one yet (an automatic search always follows a photo)
+      const wantImage = !auto && (photo === null || (photo === undefined && !old?.photo_path))
+      const got: Found & { image?: Blob | null } = await lookUp({ name, brand: (base.brand ?? '').trim(), size: (base.size ?? '').trim() }, wantImage)
+        .then((r) => ({ ...r.product, image: r.image }))
+      if (!got.found) {
+        setReadNote({ ok: false, text: auto ? 'Filled in from the photo. Couldn’t find it online, so add the ingredients from the back if you like.' : 'Couldn’t find that product online. Check the name and brand, or fill it in by hand.' })
+        return
+      }
+      const next: Partial<Product> = {}
+      const changed: Fillable[] = []
+      for (const k of FILLABLE) {
+        if (touched.current.has(k)) continue
+        const v = got[k]
+        const now = base[k]
+        if (!v || (k === 'category' ? now && now !== 'other' : !empty(now))) continue
+        ;(next as Record<string, unknown>)[k] = v
+        changed.push(k)
+      }
+      setP((x) => ({ ...x, ...next }))
+      setFilled((f) => new Map([...f, ...changed.map((k) => [k, 'web'] as const)]))
+      if (got.image) {
+        setPhoto(got.image)
+        setPreview(URL.createObjectURL(got.image))
+      }
+      const where = host(got.source_url)
+      const what = changed.length || got.image ? 'Filled in from the web' : 'Found it online, but there was nothing new to add'
+      setReadNote({ ok: true, text: `${what}${where ? ` (${where})` : ''}. Check it over, then save.`, link: got.source_url || undefined })
+    } catch (e) {
+      setReadNote({ ok: false, text: e instanceof Error ? e.message : 'Couldn’t search just now.' })
+    } finally {
+      setSearching(false)
     }
+  }
+
+  async function read(photos: Blob[]) {
+    if (!(await agreed())) return
     setReading(true)
     setReadNote(null)
     try {
@@ -102,8 +149,15 @@ export function ProductPage() {
         }
       }
       setP((x) => ({ ...x, ...next }))
-      setFilled(changed)
-      setReadNote({ ok: true, text: got.ingredients ? 'Filled in from the photo. Check it over, then save.' : 'Filled in from the photo. For the ingredients, add a photo of the back.' })
+      setFilled(new Map([...changed].map((k) => [k, 'photo'] as const)))
+      if (got.ingredients) {
+        setReadNote({ ok: true, text: 'Filled in from the photo. Check it over, then save.' })
+        return
+      }
+      // the back of the pack wasn't in the photo: look the rest up online
+      setReadNote({ ok: true, text: 'Filled in from the photo. Looking up the ingredients online…' })
+      setReading(false)
+      await search({ ...p, ...next }, true)
     } catch (e) {
       setReadNote({ ok: false, text: e instanceof Error ? e.message : 'Couldn’t read the photo just now.' })
     } finally {
@@ -164,7 +218,10 @@ export function ProductPage() {
     }
   }
 
-  const tag = (k: Fillable) => (filled.has(k) ? <span className="filled-tag"><Icon name="sparkle" size={12} />from photo</span> : null)
+  const tag = (k: Fillable) => {
+    const from = filled.get(k)
+    return from ? <span className="filled-tag"><Icon name={from === 'web' ? 'search' : 'sparkle'} size={12} />{from === 'web' ? 'from web' : 'from photo'}</span> : null
+  }
 
   return (
     <div className="page plain">
@@ -174,28 +231,28 @@ export function ProductPage() {
       <input ref={library} type="file" accept="image/*" hidden onChange={onMainPhoto} />
       <input ref={back} type="file" accept="image/*" capture="environment" hidden onChange={onBackPhoto} />
 
-      <section className={`card product-photo${reading ? ' reading' : ''}`}>
+      <section className={`card product-photo${working ? ' reading' : ''}`}>
         {shown ? (
           <div className="pp-frame">
             <img src={shown} alt={p.name ? `Photo of ${p.name}` : 'Product photo'} />
-            {reading && <div className="pp-scan" aria-hidden="true" />}
+            {working && <div className="pp-scan" aria-hidden="true" />}
           </div>
         ) : (
-          <button className="pp-empty" onClick={() => camera.current?.click()} disabled={reading}>
+          <button className="pp-empty" onClick={() => camera.current?.click()} disabled={working}>
             <Icon name="camera" size={34} />
             <b>Snap the product</b>
-            <span className="small muted">Dewly reads the label and fills in the rest.</span>
+            <span className="small muted">Dewly reads the label and fills in the rest. Or type its name below and look it up online.</span>
           </button>
         )}
         <div className="row wrap" style={{ gap: 8, marginTop: 12 }}>
-          <button className="btn grow" onClick={() => camera.current?.click()} disabled={reading}>
+          <button className="btn grow" onClick={() => camera.current?.click()} disabled={working}>
             <Icon name="camera" size={20} />{hasPhoto ? 'Retake' : 'Take photo'}
           </button>
-          <button className="btn soft" onClick={() => library.current?.click()} disabled={reading}><Icon name="image" size={20} />Choose</button>
+          <button className="btn soft" onClick={() => library.current?.click()} disabled={working}><Icon name="image" size={20} />Choose</button>
         </div>
         {hasPhoto && (
           <div className="row wrap" style={{ gap: 8, marginTop: 8 }}>
-            <button className="btn soft small grow" onClick={() => back.current?.click()} disabled={reading}><Icon name="flip" size={18} />Add the back (ingredients)</button>
+            <button className="btn soft small grow" onClick={() => back.current?.click()} disabled={working}><Icon name="flip" size={18} />Add the back (ingredients)</button>
             {photo instanceof Blob ? null : (
               <button className="btn soft small" onClick={async () => {
                 if (!old?.photo_path) return
@@ -204,9 +261,20 @@ export function ProductPage() {
             )}
           </div>
         )}
+        {p.name?.trim() && (
+          <button className="btn soft small block" style={{ marginTop: 8 }} onClick={() => search(p)} disabled={working}>
+            <Icon name="search" size={18} />Look it up online
+          </button>
+        )}
         {reading && <p className="small reading-note" role="status"><Icon name="sparkle" size={16} play />Reading the label…</p>}
-        {readNote && <p className={`small ${readNote.ok ? 'reading-note' : 'error'}`} role={readNote.ok ? 'status' : 'alert'}>{readNote.text}</p>}
-        {aiUsage?.limit != null && <p className="tiny muted" style={{ marginTop: 6 }}>{aiUsage.used} of {aiUsage.limit} photo reads used this month.</p>}
+        {searching && <p className="small reading-note" role="status"><Icon name="search" size={16} play />Searching online…</p>}
+        {readNote && !working && (
+          <>
+            <p className={`small ${readNote.ok ? 'reading-note' : 'error'}`} role={readNote.ok ? 'status' : 'alert'}>{readNote.text}</p>
+            {readNote.link && <p className="small" style={{ marginTop: 4 }}><a href={readNote.link} target="_blank" rel="noreferrer noopener">See where it came from</a></p>}
+          </>
+        )}
+        {aiUsage?.limit != null && <p className="tiny muted" style={{ marginTop: 6 }}>{aiUsage.used} of {aiUsage.limit} AI fill-ins used this month.</p>}
       </section>
 
       <section className="card stack">
@@ -228,7 +296,7 @@ export function ProductPage() {
             {CATEGORIES.map((c) => (
               <button key={c.key} className="chip" aria-pressed={p.category === c.key} onClick={() => {
                 touched.current.add('category')
-                setFilled((f) => { const n = new Set(f); n.delete('category'); return n })
+                setFilled((f) => { const n = new Map(f); n.delete('category'); return n })
                 setP((x) => ({ ...x, category: c.key, icon: x.icon === c.key ? null : x.icon }))
               }}>
                 <Icon name={c.key} size={18} />{c.label}
@@ -288,7 +356,7 @@ export function ProductPage() {
       )}
 
       <div className="sticky-foot">
-        <button className="btn block" disabled={busy || reading || !p.name?.trim()} onClick={save}>{busy ? 'Saving…' : isNew ? 'Add to shelf' : 'Save'}</button>
+        <button className="btn block" disabled={busy || working || !p.name?.trim()} onClick={save}>{busy ? 'Saving…' : isNew ? 'Add to shelf' : 'Save'}</button>
       </div>
       {old && (
         <button className="btn danger" onClick={async () => {

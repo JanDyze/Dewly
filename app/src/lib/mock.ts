@@ -1,8 +1,8 @@
-// Demo mode (?mock): a shelf of made-up products with drawn pictures, a morning and evening routine, and two
-// months of ticks. Nothing is saved. ?mock=new starts empty, with only the starter routine.
+// Demo mode (?mock): a shelf of made-up products with drawn pictures, a morning and evening routine, two months
+// of ticks, and a drawn selfie about once a week whose skin slowly clears. Nothing is saved. ?mock=new starts empty, with only the starter routine.
 
 import { addDays, today } from './dates'
-import type { Data, Log, Product, Step, Tone } from './types'
+import type { Data, Log, Product, Selfie, Step, Tone } from './types'
 
 function readMock(): false | 'on' | 'new' {
   if (typeof location === 'undefined') return false // tests
@@ -27,6 +27,64 @@ function rng(seed: number) {
     s = (s * 1664525 + 1013904223) >>> 0
     return s / 2 ** 32
   }
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+
+/** A soft drawn portrait standing in for a selfie; its blemishes, redness, shine and spots follow the levels given. */
+export function samplePortrait(o: { acne: number; redness: number; oiliness: number; pigmentation: number; angle: 'front' | 'left' | 'right' | 'close'; seed: number; light?: number }): string {
+  const r = rng(o.seed)
+  const turn = o.angle === 'left' ? -1 : o.angle === 'right' ? 1 : 0
+  const close = o.angle === 'close'
+  const cx = 300 + turn * 26
+  const wall = o.light ?? 0
+  const bg = `hsl(${28 + wall * 6} ${38 + wall * 8}% ${90 - wall * 3}%)`
+  const skin = '#e8b796'
+  const shade = '#d9a17f'
+  const spots: string[] = []
+  // breakouts on cheeks, forehead and chin
+  const zones = [
+    [cx - 78, 430, 46], [cx + 78, 430, 46], [cx, 262, 60], [cx, 545, 30], [cx - 50, 500, 30], [cx + 50, 500, 30],
+  ]
+  const nAcne = Math.round(o.acne * 3.2)
+  for (let i = 0; i < nAcne; i++) {
+    const [zx, zy, zr] = zones[Math.floor(r() * zones.length)]
+    const x = zx + (r() - 0.5) * zr * 2
+    const y = zy + (r() - 0.5) * zr * 1.4
+    const s = 4 + r() * 5
+    spots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(s + 4).toFixed(1)}" fill="#e58f7e" opacity=".35"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(1)}" fill="#d2705f" opacity=".8"/><circle cx="${(x - s * 0.3).toFixed(1)}" cy="${(y - s * 0.3).toFixed(1)}" r="${(s * 0.3).toFixed(1)}" fill="#f6d2c4" opacity=".7"/>`)
+  }
+  const nPig = Math.round(o.pigmentation * 2.5)
+  for (let i = 0; i < nPig; i++) {
+    const x = cx + (r() - 0.5) * 200
+    const y = 330 + r() * 160
+    spots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(3 + r() * 4).toFixed(1)}" fill="#a86a4a" opacity="${(0.25 + o.pigmentation * 0.08).toFixed(2)}"/>`)
+  }
+  const red = clamp(o.redness * 0.14, 0, 0.6)
+  const shine = clamp(o.oiliness * 0.13, 0, 0.55)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="600" height="750">
+<defs><radialGradient id="g" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="b"><feGaussianBlur stdDeviation="14"/></filter></defs>
+<rect width="600" height="750" fill="${bg}"/><rect width="600" height="750" fill="url(#g)"/>
+<g transform="${close ? `translate(${-cx * 0.9 + 60} -330) scale(1.9)` : ''}">
+<path d="M${cx - 150} 750c10-90 70-130 150-140s140 50 150 140Z" fill="#c9a28f"/>
+<path d="M${cx - 48} 560h96v90c-20 14-76 14-96 0Z" fill="${shade}"/>
+<path d="M${cx - 150} 300c0-120 70-190 150-190s150 70 150 190c-30-40-80-80-150-82-70 2-120 42-150 82Z" fill="#5a3d33"/>
+<ellipse cx="${cx}" cy="390" rx="${132 - Math.abs(turn) * 10}" ry="180" fill="${skin}"/>
+<path d="M${cx - 135} 330c8-120 70-170 135-170s127 50 135 170c-35-55-75-95-135-100-60 5-100 45-135 100Z" fill="#5a3d33"/>
+<ellipse cx="${cx - 78 + turn * 10}" cy="440" rx="44" ry="30" fill="#e6847a" opacity="${red}" filter="url(#b)"/>
+<ellipse cx="${cx + 78 + turn * 10}" cy="440" rx="44" ry="30" fill="#e6847a" opacity="${red}" filter="url(#b)"/>
+<ellipse cx="${cx + turn * 12}" cy="410" rx="16" ry="34" fill="#fff" opacity="${shine}" filter="url(#b)"/>
+<ellipse cx="${cx}" cy="280" rx="70" ry="22" fill="#fff" opacity="${shine * 0.8}" filter="url(#b)"/>
+<path d="M${cx - 80 + turn * 14} 368q24-14 46 0M${cx + 34 + turn * 14} 368q24-14 46 0" stroke="#5a3d33" stroke-width="6" fill="none" stroke-linecap="round"/>
+<path d="M${cx - 76 + turn * 14} 392q20 10 40 0M${cx + 38 + turn * 14} 392q20 10 40 0" stroke="#5a3d33" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M${cx + turn * 18} 400q-6 40 -14 58q10 6 22 2" stroke="${shade}" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M${cx - 34 + turn * 14} 505q34 22 68 0q-34 12-68 0Z" fill="#c86f66"/>
+${spots.join('')}
+</g>
+<text x="20" y="730" font-family="sans-serif" font-size="18" fill="#8a6f63" opacity=".7">sample photo</text>
+</svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
 let n = 0
@@ -106,11 +164,24 @@ export function mockData(): Data {
   logs.push({ id: mockId(), step_id: steps[0].id, day: now, done_at: `${now}T07:40:00` })
   logs.push({ id: mockId(), step_id: steps[1].id, day: now, done_at: `${now}T07:42:00` })
 
+  // a selfie most weeks for three months, the skin calming as the routine settles in
+  const selfies: Selfie[] = []
+  for (let w = 13; w >= 1; w--) {
+    if (w === 9) continue // a week missed
+    const day = addDays(now, -w * 7 + Math.floor(r() * 2))
+    const t = w / 13
+    selfies.push({
+      id: mockId(), checkin_id: mockId(), day, taken_at: `${day}T08:10:00`,
+      path: samplePortrait({ acne: Math.round(t * 3.4), redness: t * 2.6, oiliness: 1 + t * 1.5, pigmentation: t * 2, angle: 'front', seed: w * 31, light: r() < 0.7 ? 0 : 1 }),
+    })
+  }
+
   if (mockMode === 'new')
     return {
       products: [],
       steps: steps.filter((x) => ['Cleanse', 'Moisturize', 'Sunscreen'].includes(x.label)).map((x) => ({ ...x, product_id: null, created_at: `${now}T00:00:00` })),
       logs: [],
+      selfies: [],
     }
-  return { products, steps, logs }
+  return { products, steps, logs, selfies }
 }

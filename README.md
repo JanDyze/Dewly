@@ -2,9 +2,10 @@
 
 *Your skincare, kept simple.*
 
-A mobile-first web app (installable PWA) that keeps track of two things: **the skincare products you have** and
-**what you do in your routine**. Snap a photo of a product and Dewly reads the label and fills in its name, brand,
-kind, size, ingredients and a few printed facts. Nothing more: no skin scores, no advice. It's built like Might and
+A mobile-first web app (installable PWA) that keeps track of **the skincare products you have**, **what you do in
+your routine**, and **progress selfies**. Snap a photo of a product and Dewly reads the label and fills in its name,
+brand, kind, size, ingredients and a few printed facts; what the photo doesn't show it can look up online, picture
+included. With no routine yet, it can arrange your shelf into one. Nothing more: no skin scores, no advice. It's built like Might and
 Manna and **shares their database and logins**: one account opens all three.
 
 Live: https://dewly.chiwiz1022.workers.dev
@@ -21,23 +22,29 @@ npm install
 npm run dev          # http://localhost:5182
 ```
 
-Open http://localhost:5182/?mock for a sample shelf with drawn product pictures and two months of routine ticks.
-Nothing is saved, and adding a product from a photo shows a sample reading without sending anything. `?mock=new`
+Open http://localhost:5182/?mock for a sample shelf with drawn product pictures, two months of routine ticks and
+three months of drawn selfies. Nothing is saved, and the AI helpers show sample answers without sending anything. `?mock=new`
 starts empty; `?mock=off` leaves demo mode.
 
 ## What's in it
 
 | Screen | What it does | File |
 |---|---|---|
-| Today | Today's morning and evening steps to tick off (the current one first), and a peek at your shelf | `app/src/pages/TodayPage.tsx` |
+| Today | Today's morning and evening steps to tick off (the current one first), today's selfie, a peek at your shelf; the gear opens Settings | `app/src/pages/TodayPage.tsx` |
 | Shelf | Every product with its photo, grouped into in use, not opened yet and finished; filter by kind, search | `app/src/pages/ShelfPage.tsx` |
-| Add / edit product | Take or choose a photo and the details fill in (each marked "from photo"); add a photo of the back for the ingredients; opened and finished dates, notes. Without a photo, pick an icon and tint | `app/src/pages/ProductPage.tsx` |
-| Routine | Morning and evening steps, each with an optional product and its weekdays; reorder, pause; the last two weeks of ticks | `app/src/pages/RoutinePage.tsx` |
+| Add / edit product | Take or choose a photo and the details fill in (each marked "from photo"); add a photo of the back for the ingredients, or "Look it up online" (fields marked "from web"); opened and finished dates, notes. Without a photo, pick an icon and tint | `app/src/pages/ProductPage.tsx` |
+| Routine | Morning and evening steps, each with an optional product and its weekdays; reorder, pause; the last two weeks of ticks. "Build my routine from my shelf" when no step has a product yet | `app/src/pages/RoutinePage.tsx`, `app/src/components/RoutineBuilder.tsx` |
+| Progress | Take a selfie (one per day; a retake replaces it), see them by month, and slide between any two | `app/src/pages/ProgressPage.tsx` |
 | Settings | Theme, sign out | `app/src/pages/SettingsPage.tsx` |
 
 The butterfly in the middle of the tab bar adds a product.
 
-## Filling in a product from a photo
+## The AI helpers
+
+Three tasks, all in the `dewly-analyze` Edge Function, each asked about only when you tap (the first time asks
+before sending). Selfies are never sent anywhere but your own private storage.
+
+### Filling in a product from a photo
 
 The app shrinks the photo on the phone, then sends it to the `dewly-analyze` Edge Function
 (`MigraineTracker/supabase/functions/dewly-analyze/`). The function asks Claude (`claude-opus-5-5` at low effort by
@@ -48,17 +55,37 @@ you check it before saving. The first read asks before sending.
 
 - The photo you take becomes the product's picture, stored privately in the `dewly-photos` bucket under
   `<user id>/products/`. Extra photos (the back) only help the read and aren't kept.
-- A monthly limit (60 reads a person by default) keeps the bill in check; a read that fails or finds no product isn't counted.
-- Client side: `app/src/lib/products.ts`; the prompt and its clean-up: `dewly-analyze/prompt.ts` (Deno tests:
-  `deno test supabase/functions/dewly-analyze/prompt.test.ts` from `MigraineTracker`).
+
+### Looking a product up online
+
+"Look it up online" (and automatically after a photo read that couldn't see the ingredients) sends the name, brand
+and size. Claude searches the web (web search and web fetch, brand sites first) and hands in the ingredient list,
+kind, size, facts, the page it used and a product picture link. Only empty fields you haven't typed in are filled.
+When the product has no photo yet, the function fetches the picture itself (`dewly-analyze/image.ts`: https only,
+public host names, checked redirects, 8 s timeout, JPEG/PNG/WebP under 5 MB; falls back to the page's `og:image`),
+and the app keeps it as the product's photo.
+
+### Building a routine from the shelf
+
+When no routine step has a product and at least two products are in use or unopened, Today and Routine offer to
+build one. Claude gets the products (name, brand, kind, notes, the start of the ingredients) and answers in a fixed
+shape whose product ids can only be yours: the usual order, sunscreen and vitamin C in the morning, retinoids on two
+or three evenings and never with exfoliating acids, exfoliants once or twice a week, masks weekly. You see it first;
+"Use this routine" replaces the current steps.
+
+### Limits and code
+
+- One monthly allowance (60 uses a person by default) covers all three; anything that fails or finds nothing isn't counted.
+- Client side: `app/src/lib/products.ts`; prompts and clean-up: `dewly-analyze/prompt.ts` (Deno tests:
+  `deno test supabase/functions/dewly-analyze/` from `MigraineTracker`).
 
 Function secrets (set once on the OneDyze project, shared with Manna's functions):
 
 | Secret | Default | What it does |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | (required, already set for Manna) | The Claude API key |
-| `DEWLY_MODEL` | `claude-opus-5-5` | The model that reads labels |
-| `DEWLY_AI_MONTHLY_LIMIT` | `60` | Photo reads per person per month |
+| `DEWLY_MODEL` | `claude-opus-5-5` | The model for all three tasks |
+| `DEWLY_AI_MONTHLY_LIMIT` | `60` | AI uses per person per month |
 | `DEWLY_AI_UNLIMITED` | (none) | Comma-separated user ids or emails that are counted but never refused |
 
 ## The logo and icons
@@ -91,10 +118,11 @@ Dewly's tables live in their own `dewly` schema in the shared OneDyze Supabase p
 | `products` | The shelf: name, brand, kind, size, photo, ingredients, opened/finished, notes, icon and tint |
 | `routine_steps` | Morning or evening steps, an optional product, which weekdays, order, paused or not |
 | `routine_logs` | A step ticked off on a day |
-| `ai_usage` | Photo reads per person per month, for the limit |
+| `ai_usage` | AI uses per person per month, for the limit |
+| `checkins`, `photos` | A progress selfie is the day's check-in's `front` photo, under `<user id>/<day>/` in `dewly-photos` |
 | `settings` | Created on first sign-in by `dewly.ensure_defaults()`, which also adds a starter routine |
 
-The earlier journal tables (`checkins`, `photos`, `assessments`) are still in the schema, unused by the app.
+The earlier `assessments` table and the check-in score columns are still in the schema, unused by the app.
 Every row belongs to one user and only they can read or change it (row-level security); same-owner triggers stop a
 step pointing at someone else's product, and photo files must sit in the owner's own folder.
 

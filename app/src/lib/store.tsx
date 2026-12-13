@@ -1,14 +1,15 @@
-// Everything Dewly shows, loaded once per person, and every way to change it: the products you have and your
-// routine. In demo mode the same actions change an in-memory copy instead, so the app can be tried without a
+// Everything Dewly shows, loaded once per person, and every way to change it: the products you have, your
+// routine, and progress selfies. In demo mode the same actions change an in-memory copy instead, so the app can be tried without a
 // database.
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from './auth'
-import { mock, mockData, mockId } from './mock'
-import { readLabel, sampleLabel, type Filled } from './products'
+import { mock, mockData, mockId, sampleProductPhoto } from './mock'
+import { buildRoutine, lookupOnline, readLabel, sampleLabel, sampleLookup, sampleRoutine, type Filled, type Found, type Proposal } from './products'
+import { shrink } from './photos'
 import { BUCKET, supabase } from './supabase'
 import { today } from './dates'
-import type { AiUsage, Data, Log, Product, Step } from './types'
+import type { AiUsage, Data, Log, Product, Selfie, Step } from './types'
 
 type Actions = {
   reload: () => Promise<void>
@@ -17,6 +18,15 @@ type Actions = {
   deleteProduct: (id: string) => Promise<void>
   /** Read a product's label from one to three photos (already shrunk). */
   fillFromPhotos: (photos: Blob[]) => Promise<Filled>
+  /** Look a product up online; with wantImage, a picture of it too (a JPEG blob, or null). */
+  lookUp: (k: { name: string; brand: string; size: string }, wantImage: boolean) => Promise<{ product: Found; image: Blob | null }>
+  /** A routine proposed from these products. Nothing is saved until replaceRoutine. */
+  proposeRoutine: (products: Product[]) => Promise<Proposal>
+  /** Swap the whole routine for this one (old steps and their ticks go). */
+  replaceRoutine: (r: Proposal) => Promise<void>
+  /** Save a selfie (already shrunk) as the day's progress photo, replacing one taken earlier that day. */
+  addSelfie: (photo: Blob, day?: string) => Promise<void>
+  deleteSelfie: (id: string) => Promise<void>
   saveStep: (s: Partial<Step> & { id?: string }) => Promise<void>
   deleteStep: (id: string) => Promise<void>
   moveStep: (id: string, dir: -1 | 1) => Promise<void>
@@ -27,7 +37,7 @@ type Store = { data: Data; loading: boolean; error: string | null; aiUsage: AiUs
 
 const Ctx = createContext<Store | null>(null)
 
-const EMPTY: Data = { products: [], steps: [], logs: [] }
+const EMPTY: Data = { products: [], steps: [], logs: [], selfies: [] }
 const PRODUCT_COLUMNS = 'id, name, brand, category, icon, tone, photo_path, size, ingredients, started_on, stopped_on, notes, created_at'
 
 function fail(error: { message: string } | null) {
@@ -38,13 +48,14 @@ async function load(): Promise<Data> {
   // first sign-in: a gentle starter routine
   fail((await supabase.rpc('ensure_defaults')).error)
   const logsSince = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10)
-  const [pr, st, lg] = await Promise.all([
+  const [pr, st, lg, ph] = await Promise.all([
     supabase.from('products').select(PRODUCT_COLUMNS).order('created_at'),
     supabase.from('routine_steps').select('id, slot, label, product_id, days, sort, active, created_at').order('sort'),
     supabase.from('routine_logs').select('id, step_id, day, done_at').gte('day', logsSince),
+    supabase.from('photos').select('id, checkin_id, day, path, taken_at').eq('angle', 'front').order('day'),
   ])
-  for (const r of [pr, st, lg]) fail(r.error)
-  return { products: pr.data as Product[], steps: st.data as Step[], logs: lg.data as Log[] }
+  for (const r of [pr, st, lg, ph]) fail(r.error)
+  return { products: pr.data as Product[], steps: st.data as Step[], logs: lg.data as Log[], selfies: ph.data as Selfie[] }
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -132,6 +143,81 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { product, usage } = await readLabel(photos)
         if (usage) setAiUsage(usage)
         return product
+      },
+
+      async lookUp(k, wantImage) {
+        if (mock) {
+          await new Promise((r) => setTimeout(r, 1800)) // as if it took a moment to search
+          setAiUsage((u) => ({ used: (u?.used ?? 0) + 1, limit: 60 }))
+          const product = sampleLookup(k)
+          const image = wantImage ? await fetch(sampleProductPhoto({ shape: 'dropper', tone: 'sage', brand: product.brand, name: product.name })).then((r) => r.blob()) : null
+          return { product, image }
+        }
+        const { product, image, usage } = await lookupOnline(k, wantImage)
+        if (usage) setAiUsage(usage)
+        // pictures from the web come in all sizes and formats; keep a JPEG like the camera's
+        let jpeg: Blob | null = null
+        if (image) jpeg = await shrink(image).catch(() => null)
+        return { product, image: jpeg }
+      },
+
+      async proposeRoutine(products) {
+        if (mock) {
+          await new Promise((r) => setTimeout(r, 1600))
+          setAiUsage((u) => ({ used: (u?.used ?? 0) + 1, limit: 60 }))
+          return sampleRoutine(products)
+        }
+        const { routine, usage } = await buildRoutine(products)
+        if (usage) setAiUsage(usage)
+        return routine
+      },
+
+      async replaceRoutine(r) {
+        const made = new Date().toISOString()
+        const sorts = { am: 0, pm: 0 }
+        const rows = r.steps.map((x) => ({ slot: x.slot, label: x.label, product_id: x.product_id || null, days: x.days, active: true, sort: sorts[x.slot]++ }))
+        const oldIds = ref.current.steps.map((x) => x.id)
+        if (mock) {
+          patch((d) => ({ ...d, steps: rows.map((x) => ({ ...x, id: mockId(), created_at: made })), logs: d.logs.filter((l) => !oldIds.includes(l.step_id)) }))
+          return
+        }
+        // the new routine first, so a failure leaves the old one in place
+        fail((await supabase.from('routine_steps').insert(rows)).error)
+        if (oldIds.length) fail((await supabase.from('routine_steps').delete().in('id', oldIds)).error)
+        await reload()
+      },
+
+      async addSelfie(photo, day = today()) {
+        const old = ref.current.selfies.find((x) => x.day === day)
+        const taken_at = new Date().toISOString()
+        if (mock) {
+          const row: Selfie = { id: old?.id ?? mockId(), checkin_id: old?.checkin_id ?? mockId(), day, path: URL.createObjectURL(photo), taken_at }
+          patch((d) => ({ ...d, selfies: [...d.selfies.filter((x) => x.day !== day), row].sort((a, b) => a.day.localeCompare(b.day)) }))
+          return
+        }
+        // the day's check-in holds the photo (one per day)
+        const ci = await supabase.from('checkins').upsert({ day }, { onConflict: 'user_id,day' }).select('id').single()
+        fail(ci.error)
+        const path = `${uid}/${day}/front-${Date.now().toString(36)}.jpg`
+        fail((await supabase.storage.from(BUCKET).upload(path, photo, { contentType: 'image/jpeg', upsert: false })).error)
+        const res = await supabase.from('photos').upsert({ checkin_id: (ci.data as { id: string }).id, day, angle: 'front', path, taken_at }, { onConflict: 'checkin_id,angle' })
+        if (res.error) {
+          await supabase.storage.from(BUCKET).remove([path])
+          fail(res.error)
+        }
+        if (old && old.path !== path) await supabase.storage.from(BUCKET).remove([old.path])
+        await reload()
+      },
+
+      async deleteSelfie(id) {
+        const old = ref.current.selfies.find((x) => x.id === id)
+        if (mock) {
+          patch((d) => ({ ...d, selfies: d.selfies.filter((x) => x.id !== id) }))
+          return
+        }
+        fail((await supabase.from('photos').delete().eq('id', id)).error)
+        if (old) await supabase.storage.from(BUCKET).remove([old.path])
+        await reload()
       },
 
       async saveStep(s) {

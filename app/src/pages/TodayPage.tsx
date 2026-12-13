@@ -1,15 +1,18 @@
 import { Link } from 'react-router-dom'
 import { useAuth, firstName } from '../lib/auth'
 import { useStore } from '../lib/store'
-import { longDate, partOfDay, today } from '../lib/dates'
+import { longDate, partOfDay, today, whenDay } from '../lib/dates'
 import { due, isDone, SLOTS } from '../lib/routine'
 import { Icon } from '../components/Icon'
 import { Brand } from '../components/Logo'
 import { ProductThumb } from '../components/ProductThumb'
+import { RoutineBuilder, routineReady } from '../components/RoutineBuilder'
+import { SelfieButton } from '../components/SelfieButton'
 import { useToast } from '../components/Ui'
+import { PhotoView } from '../components/Photo'
 import type { Slot } from '../lib/types'
 
-/** Home: today's routine to tick off, then a peek at the shelf. */
+/** Home: today's routine to tick off, today's selfie, then a peek at the shelf. */
 export function TodayPage() {
   const { data, toggleStep } = useStore()
   const { session } = useAuth()
@@ -20,6 +23,9 @@ export function TodayPage() {
   const hour = new Date().getHours()
   const slotOrder: Slot[] = hour >= 15 || hour < 4 ? ['pm', 'am'] : ['am', 'pm']
   const inUse = data.products.filter((p) => !p.stopped_on)
+  const ready = routineReady(data)
+  const selfie = data.selfies.find((x) => x.day === now)
+  const lastSelfie = data.selfies[data.selfies.length - 1]
   const recent = [...inUse].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 4)
 
   return (
@@ -30,6 +36,7 @@ export function TodayPage() {
           <h1>{part === 'night' ? 'Good evening' : `Good ${part}`}{name ? `, ${name}` : ''}</h1>
           <p className="muted small">{longDate(now)}</p>
         </div>
+        <Link className="icon-btn" to="/settings" aria-label="Settings"><Icon name="gear" /></Link>
       </header>
 
       <section className="card">
@@ -82,6 +89,28 @@ export function TodayPage() {
           )
         })}
         {!data.steps.some((s) => s.active) && <p className="small muted">No steps yet. Set up your morning and evening routine in Routine.</p>}
+      </section>
+
+      {ready.empty && ready.usable.length >= 2 && <RoutineBuilder big />}
+
+      <section className="card">
+        <div className="card-head">
+          <h2>Progress selfie</h2>
+          <Link className="link" to="/progress">{data.selfies.length ? 'All' : 'About'}<Icon name="fwd" size={16} /></Link>
+        </div>
+        {selfie ? (
+          <Link to="/progress" className="row" style={{ gap: 12, textDecoration: 'none', color: 'inherit' }}>
+            <PhotoView path={selfie.path} alt="Today’s selfie" style={{ width: 52, height: 64, borderRadius: 12, flex: 'none' }} />
+            <span className="grow small"><b>Today’s is in.</b> <span className="muted">Compare it with an earlier one in Progress.</span></span>
+          </Link>
+        ) : (
+          <>
+            <p className="small muted" style={{ marginBottom: 10 }}>
+              {lastSelfie ? `Last one ${whenDay(lastSelfie.day, now)}. ` : ''}A quick selfie now and then shows how your skin changes.
+            </p>
+            <SelfieButton label="Take today’s selfie" soft />
+          </>
+        )}
       </section>
 
       <section className="card">

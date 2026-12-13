@@ -67,6 +67,12 @@ export function relativeDay(day: string, now = today()): string {
   return parse(day).getFullYear() === parse(now).getFullYear() ? shortDate(day) : dateWithYear(day)
 }
 
+/** relativeDay for the middle of a sentence: "today", "yesterday", "on Tuesday", "on Dec 3". */
+export function whenDay(day: string, now = today()): string {
+  const r = relativeDay(day, now)
+  return r === 'Today' || r === 'Yesterday' ? r.toLowerCase() : `on ${r}`
+}
+
 export function partOfDay(hour = new Date().getHours()): 'morning' | 'afternoon' | 'evening' | 'night' {
   if (hour < 5) return 'night'
   if (hour < 12) return 'morning'

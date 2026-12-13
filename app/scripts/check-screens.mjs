@@ -48,6 +48,7 @@ await visit('/?mock', 'today')
 await visit('/shelf', 'shelf')
 await visit('/routine', 'routine')
 await visit('/settings', 'settings')
+await visit('/progress', 'progress')
 await visit('/shelf', 'product', async () => {
   await page.locator('.shelf-item').nth(1).click()
   await page.waitForTimeout(300)
@@ -65,6 +66,36 @@ await shot(page, 'product-filled')
 await page.getByRole('button', { name: 'Add to shelf' }).click()
 await page.waitForTimeout(500)
 await shot(page, 'shelf-after-add')
+
+// adding one by name, filled in from a web search (demo mode makes one up)
+await page.goto(`${BASE}/products/new`)
+await page.waitForTimeout(300)
+await page.getByLabel(/^Name/).fill('Niacinamide 10% + Zinc 1%')
+await page.getByLabel(/^Brand/).fill('Sample Skin')
+await page.getByRole('button', { name: 'Look it up online', exact: true }).click()
+await page.getByText('Searching online').waitFor()
+await page.getByText('Filled in from the web').waitFor()
+await shot(page, 'product-web')
+
+// a routine suggested from the shelf, then used
+await page.goto(`${BASE}/routine`)
+await page.waitForTimeout(400)
+await page.getByRole('button', { name: 'Suggest a routine from my shelf' }).click()
+await page.getByText('Your routine, from your shelf').waitFor()
+await page.waitForTimeout(300)
+await shot(page, 'routine-proposal', false)
+await page.getByRole('button', { name: 'Use this routine' }).click()
+await page.getByRole('button', { name: 'Replace', exact: true }).click()
+await page.waitForTimeout(400)
+await shot(page, 'routine-after')
+
+// a progress selfie, then the compare slider
+await page.goto(`${BASE}/progress`)
+await page.waitForTimeout(400)
+await page.locator('[data-testid=selfie-camera]').setInputFiles('public/icon-512.png')
+await page.getByText('Today’s selfie is in').waitFor()
+await page.waitForTimeout(300)
+await shot(page, 'progress-after')
 
 // ticking a routine step
 await page.goto(`${BASE}/`)
@@ -85,6 +116,18 @@ const fresh = await phone({ reducedMotion: 'reduce' })
 await fresh.goto(`${BASE}/?mock=new`)
 await fresh.waitForTimeout(500)
 await shot(fresh, 'today-new')
+// two products by hand, then Today offers to build the routine
+for (const name of ['Gentle Gel Cleanser', 'Daily SPF 50']) {
+  await fresh.getByRole('button', { name: 'Add a product' }).click()
+  await fresh.waitForTimeout(300)
+  await fresh.getByLabel(/^Name/).fill(name)
+  await fresh.locator('.chip', { hasText: name.includes('SPF') ? 'Sunscreen' : 'Cleanser' }).click()
+  await fresh.getByRole('button', { name: 'Add to shelf' }).click()
+  await fresh.waitForTimeout(400)
+}
+await fresh.getByRole('link', { name: 'Today' }).click()
+await fresh.waitForTimeout(400)
+await shot(fresh, 'today-build')
 
 await fresh.goto(`${BASE}/?mock=off`)
 await fresh.waitForTimeout(800)

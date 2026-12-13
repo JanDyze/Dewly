@@ -7,7 +7,7 @@ const tabs = [
   { to: '/shelf', label: 'Shelf', icon: 'shelf' },
   null,
   { to: '/routine', label: 'Routine', icon: 'care' },
-  { to: '/settings', label: 'Settings', icon: 'gear' },
+  { to: '/progress', label: 'Progress', icon: 'mirror' },
 ]
 
 /** App shell: the page, then the tab bar with the add-a-product butterfly in the middle. */

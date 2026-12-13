@@ -5,6 +5,7 @@ import { daysLabel, history, SLOTS, stepsFor, tally, WEEKDAYS } from '../lib/rou
 import { categoryLabel } from '../lib/products'
 import { Icon } from '../components/Icon'
 import { ProductThumb } from '../components/ProductThumb'
+import { RoutineBuilder, routineReady } from '../components/RoutineBuilder'
 import { Sheet, useConfirm, useToast } from '../components/Ui'
 import type { Slot, Step } from '../lib/types'
 
@@ -14,10 +15,12 @@ export function RoutinePage() {
   const [editing, setEditing] = useState<Partial<Step> | null>(null)
   const days = history(data.steps, data.logs, 14)
   const now = today()
+  const { usable, empty } = routineReady(data)
 
   return (
     <div className="page">
       <div className="topbar"><h1>Routine</h1></div>
+      {empty && usable.length >= 2 && <RoutineBuilder big />}
       {SLOTS.map((s) => {
         const list = stepsFor(data.steps, s.key)
         return (
@@ -48,6 +51,8 @@ export function RoutinePage() {
           </section>
         )
       })}
+
+      {!(empty && usable.length >= 2) && usable.length >= 2 && <RoutineBuilder />}
 
       <section className="card">
         <div className="card-head">
