@@ -13,11 +13,12 @@ const browsers = [
   '/usr/bin/google-chrome',
 ]
 const executablePath = browsers.find((p) => existsSync(p))
-const browser = await chromium.launch({ executablePath })
+// a fake camera (a moving test pattern) so the selfie camera can be walked through
+const browser = await chromium.launch({ executablePath, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] })
 const errors = []
 
 async function phone(opts = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, ...opts })
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, permissions: ['camera'], ...opts })
   const page = await ctx.newPage()
   page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()}: ${m.text()}`))
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`))
@@ -92,7 +93,16 @@ await shot(page, 'routine-after')
 // a progress selfie, then the compare slider
 await page.goto(`${BASE}/progress`)
 await page.waitForTimeout(400)
-await page.locator('[data-testid=selfie-camera]').setInputFiles('public/icon-512.png')
+await page.getByRole('button', { name: 'Take a selfie' }).click()
+await page.locator('.cam video').waitFor()
+await page.waitForFunction(() => document.querySelector('.cam-shutter') && !document.querySelector('.cam-shutter').disabled)
+await page.waitForTimeout(300)
+await shot(page, 'selfie-camera', false)
+await page.getByRole('button', { name: 'Line up' }).click()
+await page.getByRole('button', { name: 'Take the photo' }).click()
+await page.getByText('Keep this one?').waitFor()
+await shot(page, 'selfie-taken', false)
+await page.getByRole('button', { name: 'Use photo' }).click()
 await page.getByText('Today’s selfie is in').waitFor()
 await page.waitForTimeout(300)
 await shot(page, 'progress-after')
