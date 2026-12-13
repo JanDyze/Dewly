@@ -1,120 +1,41 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth, firstName } from '../lib/auth'
 import { useStore } from '../lib/store'
-import { clock, partOfDay, today } from '../lib/dates'
-import { changes, consistency, METRICS, overallWord, levelWord, photoFor, ranges, streak, summarize } from '../lib/skin'
+import { longDate, partOfDay, today } from '../lib/dates'
 import { due, isDone, SLOTS } from '../lib/routine'
 import { Icon } from '../components/Icon'
-import { Brand, Butterfly } from '../components/Logo'
-import { Meter, MiniWings } from '../components/Scale'
-import { PhotoView } from '../components/Photo'
+import { Brand } from '../components/Logo'
+import { ProductThumb } from '../components/ProductThumb'
 import { useToast } from '../components/Ui'
-import type { Metric, Slot } from '../lib/types'
+import type { Slot } from '../lib/types'
 
-/** Home: today's check-in first, then how the skin was recorded, the routine, and recent progress. */
+/** Home: today's routine to tick off, then a peek at the shelf. */
 export function TodayPage() {
   const { data, toggleStep } = useStore()
   const { session } = useAuth()
   const toast = useToast()
-  const go = useNavigate()
   const now = today()
   const name = firstName(session)
-  const todays = data.checkins.find((c) => c.day === now)
-  const latest = todays ?? data.checkins[0]
-  const todaysPhoto = todays ? data.photos.find((p) => p.checkin_id === todays.id && p.angle === 'front') ?? data.photos.find((p) => p.checkin_id === todays.id) : null
-  const week = consistency(data.checkins, 7)
-  const run = streak(data.checkins)
   const part = partOfDay()
-
-  const focus: Metric[] = data.settings.focus.length ? data.settings.focus.slice(0, 3) : (['acne', 'redness', 'oiliness'] as Metric[])
   const hour = new Date().getHours()
   const slotOrder: Slot[] = hour >= 15 || hour < 4 ? ['pm', 'am'] : ['am', 'pm']
-
-  const { a, b } = ranges('day')
-  const before = photoFor(data.photos, a, 'front', 7)
-  const after = photoFor(data.photos, b, 'front') ?? null
-  const wk = ranges('week')
-  const weekChanges = changes(summarize(data.checkins, wk.a), summarize(data.checkins, wk.b)).filter((c) => c.tone !== 'same').slice(0, 3)
-
-  const greeting = part === 'night' ? 'Good evening' : `Good ${part}`
+  const inUse = data.products.filter((p) => !p.stopped_on)
+  const recent = [...inUse].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 4)
 
   return (
     <div className="page">
       <header className="hello">
         <div>
           <Brand size={22} />
-          <h1>{greeting}{name ? `, ${name}` : ''}</h1>
-          <p className="muted small">
-            {week >= 5 ? `You checked in ${week} of the last 7 days. Lovely consistency.` : week > 0 ? `${week} check-in${week > 1 ? 's' : ''} this week. Every one helps you see the changes.` : 'A fresh start. One check-in at a time.'}
-          </p>
+          <h1>{part === 'night' ? 'Good evening' : `Good ${part}`}{name ? `, ${name}` : ''}</h1>
+          <p className="muted small">{longDate(now)}</p>
         </div>
-        <Link to="/settings" className="icon-btn" aria-label="Settings">
-          <Icon name="gear" />
-        </Link>
       </header>
 
-      {/* 1–2. today's check-in and photo */}
-      {todays ? (
-        <section className="checkin-hero done">
-          <div className="row" style={{ alignItems: 'flex-start' }}>
-            {todaysPhoto && <PhotoView path={todaysPhoto.path} style={{ width: 74, height: 92, borderRadius: 16, flex: 'none' }} />}
-            <div className="grow">
-              <span className="pill better"><Icon name="check" size={14} play /> Checked in at {clock(todays.logged_at)}</span>
-              <h2 style={{ marginTop: 8 }}>{todays.overall ? `Feeling ${overallWord(todays.overall).toLowerCase()}` : 'Today is recorded'}</h2>
-              <p className="small muted">{run > 1 ? `${run} days in a row.` : 'See you tomorrow.'} You can add to it any time today.</p>
-            </div>
-          </div>
-          <div className="hero-actions">
-            <button className="btn soft small" onClick={() => go('/check-in')}><Icon name="edit" size={18} />Edit today</button>
-            {!todaysPhoto && <button className="btn small" onClick={() => go('/check-in?photo=1')}><Icon name="camera" size={18} />Add a photo</button>}
-          </div>
-        </section>
-      ) : (
-        <section className="checkin-hero">
-          <Butterfly size={64} mode="idle" />
-          <p className="small muted" style={{ fontWeight: 700 }}>Today’s check-in</p>
-          <h2 style={{ maxWidth: 230, marginTop: 2 }}>How is your skin feeling today?</h2>
-          <p className="small muted" style={{ marginTop: 4 }}>A photo and a few taps. Under a minute.</p>
-          <div className="hero-actions">
-            <button className="btn grow" onClick={() => go('/check-in?photo=1')}><Icon name="camera" size={20} />Take photo</button>
-            <button className="btn soft" onClick={() => go('/check-in')} aria-label="Check in without a photo">Skip photo</button>
-          </div>
-        </section>
-      )}
-
-      {/* 3. current condition */}
-      {latest && (
-        <section className="card">
-          <div className="card-head">
-            <h2>{todays ? 'Today’s skin' : 'Last recorded'}</h2>
-            <span className="recorded"><Icon name="edit" size={13} />Recorded by you{todays ? '' : `, ${latest.day === now ? 'today' : new Date(latest.logged_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}</span>
-          </div>
-          <div className="scores">
-            <div className="score">
-              <MiniWings open={0.35 + ((latest.overall ?? 3) - 1) * 0.16} size={30} />
-              <b>{overallWord(latest.overall)}</b>
-              <span>Overall</span>
-            </div>
-            {focus.slice(0, 2).map((k) => {
-              const m = METRICS.find((x) => x.key === k)!
-              return (
-                <div className="score" key={k}>
-                  <Icon name={m.icon} size={24} />
-                  <b>{levelWord(latest[k])}</b>
-                  <Meter value={latest[k]} />
-                  <span>{m.label}</span>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* 4. routine */}
       <section className="card">
         <div className="card-head">
-          <h2>Routine</h2>
-          <Link className="link" to="/care">Edit<Icon name="fwd" size={16} /></Link>
+          <h2>Today’s routine</h2>
+          <Link className="link" to="/routine">Edit<Icon name="fwd" size={16} /></Link>
         </div>
         {slotOrder.map((slot) => {
           const s = SLOTS.find((x) => x.key === slot)!
@@ -148,6 +69,7 @@ export function TodayPage() {
                       }}
                     >
                       <span className="box"><Icon name="check" size={16} play={on} key={String(on)} /></span>
+                      {product && <ProductThumb product={product} size={34} />}
                       <span className="grow">
                         <span className="step-label">{st.label}</span>
                         {product && <span className="step-sub" style={{ display: 'block' }}>{product.name}</span>}
@@ -159,32 +81,25 @@ export function TodayPage() {
             </div>
           )
         })}
-        {!data.steps.some((s) => s.active) && <p className="small muted">No steps yet. Add your morning and evening routine in Care.</p>}
+        {!data.steps.some((s) => s.active) && <p className="small muted">No steps yet. Set up your morning and evening routine in Routine.</p>}
       </section>
 
-      {/* 5. recent progress */}
       <section className="card">
         <div className="card-head">
-          <h2>Recent progress</h2>
-          <Link className="link" to="/compare">Compare<Icon name="fwd" size={16} /></Link>
+          <h2>Your shelf</h2>
+          <Link className="link" to="/shelf">{inUse.length} product{inUse.length === 1 ? '' : 's'}<Icon name="fwd" size={16} /></Link>
         </div>
-        {before || after ? (
-          <div className="pair">
-            <PhotoView path={before?.path} tag={before ? (before.day === a.from ? 'Yesterday' : new Date(before.day + 'T00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : 'Yesterday'} />
-            <PhotoView path={after?.path} tag="Today" />
+        {recent.length ? (
+          <div className="shelf-peek">
+            {recent.map((p) => (
+              <Link key={p.id} to={`/products/${p.id}`} aria-label={p.name}>
+                <ProductThumb product={p} size={64} />
+              </Link>
+            ))}
+            <Link to="/products/new" className="peek-add" aria-label="Add a product"><Icon name="camera" size={24} /></Link>
           </div>
         ) : (
-          <p className="small muted">Photos from a few days will start to show the changes here.</p>
-        )}
-        {weekChanges.length > 0 && (
-          <div style={{ marginTop: 12 }}>
-            <p className="small" style={{ fontWeight: 700, marginBottom: 6 }}>This week compared with the week before</p>
-            <div className="chips">
-              {weekChanges.map((c) => (
-                <span key={c.key} className={`pill ${c.tone}`}><Icon name={c.icon} size={14} />{c.label}: {c.words}</span>
-              ))}
-            </div>
-          </div>
+          <Link className="btn block" to="/products/new"><Icon name="camera" size={20} />Add your first product</Link>
         )}
       </section>
     </div>

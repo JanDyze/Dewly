@@ -1,43 +1,23 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { dateWithYear, shortDate, today } from '../lib/dates'
 import { daysLabel, history, SLOTS, stepsFor, tally, WEEKDAYS } from '../lib/routine'
-import { categoryLabel, effectLabel, productIcon } from '../lib/skin'
-import { Icon, IconTile } from '../components/Icon'
+import { categoryLabel } from '../lib/products'
+import { Icon } from '../components/Icon'
+import { ProductThumb } from '../components/ProductThumb'
 import { Sheet, useConfirm, useToast } from '../components/Ui'
 import type { Slot, Step } from '../lib/types'
 
-type Tab = 'routine' | 'shelf'
-
-/** Care: the morning and evening routine, and the shelf of products. */
-export function CarePage() {
-  const [params, setParams] = useSearchParams()
-  const tab = (params.get('tab') as Tab) || 'routine'
-  return (
-    <div className="page">
-      <div className="topbar"><h1>Care</h1></div>
-      <div className="seg" role="group" aria-label="Show">
-        <button aria-pressed={tab === 'routine'} onClick={() => setParams({}, { replace: true })}>
-          <Icon name="care" size={18} play={tab === 'routine'} key={`r${tab}`} />Routine
-        </button>
-        <button aria-pressed={tab === 'shelf'} onClick={() => setParams({ tab: 'shelf' }, { replace: true })}>
-          <Icon name="shelf" size={18} play={tab === 'shelf'} key={`s${tab}`} />Shelf
-        </button>
-      </div>
-      {tab === 'routine' ? <Routine /> : <Shelf />}
-    </div>
-  )
-}
-
-function Routine() {
+/** Your morning and evening routine: the steps, which days, their products, and the last two weeks of ticks. */
+export function RoutinePage() {
   const { data, moveStep } = useStore()
   const [editing, setEditing] = useState<Partial<Step> | null>(null)
   const days = history(data.steps, data.logs, 14)
   const now = today()
 
   return (
-    <>
+    <div className="page">
+      <div className="topbar"><h1>Routine</h1></div>
       {SLOTS.map((s) => {
         const list = stepsFor(data.steps, s.key)
         return (
@@ -52,7 +32,7 @@ function Routine() {
                 const product = data.products.find((p) => p.id === st.product_id)
                 return (
                   <div key={st.id} className="step" style={{ opacity: st.active ? 1 : 0.55 }}>
-                    {product ? <IconTile name={productIcon(product)} tone={product.tone} size={36} /> : <span className="tile tone-sand" style={{ width: 36, height: 36, borderRadius: 12, fontWeight: 800 }}>{i + 1}</span>}
+                    {product ? <ProductThumb product={product} size={36} /> : <span className="tile tone-sand" style={{ width: 36, height: 36, borderRadius: 12, fontWeight: 800 }}>{i + 1}</span>}
                     <button className="grow" style={{ background: 'none', border: 0, textAlign: 'left', padding: 0 }} onClick={() => setEditing(st)}>
                       <span className="step-label">{st.label}</span>
                       <span className="step-sub" style={{ display: 'block' }}>
@@ -94,11 +74,10 @@ function Routine() {
             </p>
           ) : null
         })}
-        <p className="tiny muted" style={{ marginTop: 6 }}>Missing a day is normal. What matters is coming back to it.</p>
       </section>
 
       {editing && <StepSheet step={editing} onClose={() => setEditing(null)} />}
-    </>
+    </div>
   )
 }
 
@@ -196,43 +175,5 @@ function StepSheet({ step, onClose }: { step: Partial<Step>; onClose: () => void
         }}><Icon name="trash" size={18} />Delete step</button>
       )}
     </Sheet>
-  )
-}
-
-function Shelf() {
-  const { data } = useStore()
-  const using = data.products.filter((p) => !p.stopped_on)
-  const stopped = data.products.filter((p) => p.stopped_on)
-  return (
-    <>
-      <Link className="btn block" to="/products/new"><Icon name="plus" size={20} />Add a product</Link>
-      {!data.products.length && (
-        <div className="empty">
-          <Icon name="shelf" size={44} play />
-          <p>Save the products you use to see what seems to help and what might irritate.</p>
-        </div>
-      )}
-      {using.length > 0 && <p className="month-head">In use</p>}
-      <div className="list">{using.map((p) => <ProductRow key={p.id} id={p.id} />)}</div>
-      {stopped.length > 0 && <p className="month-head">Stopped</p>}
-      <div className="list">{stopped.map((p) => <ProductRow key={p.id} id={p.id} />)}</div>
-    </>
-  )
-}
-
-function ProductRow({ id }: { id: string }) {
-  const { data } = useStore()
-  const p = data.products.find((x) => x.id === id)!
-  return (
-    <Link to={`/products/${p.id}`} className={`product${p.stopped_on ? ' stopped' : ''}`}>
-      <IconTile name={productIcon(p)} tone={p.tone} size={48} />
-      <div className="grow">
-        <div className="product-name">{p.name}</div>
-        <div className="product-sub">
-          {[p.brand, categoryLabel(p.category), p.started_on ? `since ${shortDate(p.started_on)}` : null].filter(Boolean).join(' · ')}
-        </div>
-      </div>
-      {p.effect && <span className={`pill${p.effect === 'helping' ? ' better' : p.effect === 'irritating' ? ' more' : ''}`}>{effectLabel(p.effect)}</span>}
-    </Link>
   )
 }

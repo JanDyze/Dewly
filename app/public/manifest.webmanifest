@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Dewly — skincare journal",
   "short_name": "Dewly",
-  "description": "Daily skin check-ins, photos, routines and products. Your skin changes. Dewly helps you see the journey.",
+  "description": "The products you have and your morning and evening routine. Snap a product and it fills itself in.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
@@ -17,7 +17,7 @@
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Today's check-in", "short_name": "Check in", "url": "/check-in", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Compare", "short_name": "Compare", "url": "/compare", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Add a product", "short_name": "Add", "url": "/products/new", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Shelf", "short_name": "Shelf", "url": "/shelf", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

@@ -21,7 +21,8 @@ await db.exec(`
 `)
 const sql = readFileSync(new URL('../../../MigraineTracker/supabase/migrations/20261212000000_dewly_schema.sql', import.meta.url), 'utf8')
 await db.exec(sql)
-await db.exec(readFileSync(new URL('../../../MigraineTracker/supabase/migrations/20261214000000_dewly_ai.sql', import.meta.url), 'utf8'))
+for (const m of ['20261214000000_dewly_ai.sql', '20261215000000_dewly_product_photos.sql'])
+  await db.exec(readFileSync(new URL(`../../../MigraineTracker/supabase/migrations/${m}`, import.meta.url), 'utf8'))
 console.log('migrations applied')
 
 let ok = 0, bad = 0
@@ -59,6 +60,8 @@ await expect('B: cannot see A\'s check-ins', async () => {
 })
 const pr = await expect('A: add a product with its own icon and tint', () => as(A, `insert into dewly.products (name, category, icon, tone, started_on) values ('Serum', 'serum', 'leaf', 'sage', '2026-12-01') returning id`))
 const aProduct = pr.rows[0].id
+await expect('A: product photo and size in own folder', () => as(A, `update dewly.products set photo_path = '${A}/products/x.jpg', size = '30 ml' where id = $1`, [aProduct]))
+await expect('A: product photo in someone else’s folder is refused', () => as(A, `update dewly.products set photo_path = '${B}/products/x.jpg' where id = $1`, [aProduct]), true)
 await expect('A: a badly shaped icon name is refused', () => as(A, `insert into dewly.products (name, icon) values ('X', 'Bad Icon!')`), true)
 await expect('A: link a step to own product', () => as(A, `update dewly.routine_steps set product_id = $1 where label = 'Treat'`, [aProduct]))
 const bStep = (await as(B, `select id from dewly.routine_steps limit 1`)).rows[0].id

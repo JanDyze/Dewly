@@ -4,13 +4,13 @@ import { Butterfly } from './Logo'
 
 const tabs = [
   { to: '/', label: 'Today', icon: 'today' },
-  { to: '/journal', label: 'Journal', icon: 'journal' },
+  { to: '/shelf', label: 'Shelf', icon: 'shelf' },
   null,
-  { to: '/compare', label: 'Compare', icon: 'compare' },
-  { to: '/care', label: 'Care', icon: 'care' },
+  { to: '/routine', label: 'Routine', icon: 'care' },
+  { to: '/settings', label: 'Settings', icon: 'gear' },
 ]
 
-/** App shell: the page, then the tab bar with the check-in butterfly in the middle. */
+/** App shell: the page, then the tab bar with the add-a-product butterfly in the middle. */
 export function Layout() {
   const { pathname } = useLocation()
   const go = useNavigate()
@@ -29,7 +29,7 @@ export function Layout() {
               <span>{t.label}</span>
             </NavLink>
           ) : (
-            <button key="add" className="nav-add" aria-label="Today's skin check-in" onClick={() => go('/check-in')}>
+            <button key="add" className="nav-add" aria-label="Add a product" onClick={() => go('/products/new')}>
               <Butterfly size={32} mode="idle" />
             </button>
           ),

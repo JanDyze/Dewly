@@ -387,16 +387,31 @@ table.data th { color: var(--muted); font-weight: 700; }
 .setting .ic { color: var(--brand-ink); }
 .empty { display: grid; place-items: center; gap: 10px; text-align: center; padding: 28px 16px; color: var(--muted); }
 
-/* AI looks: their own lilac tint and label, so they never read as the person's own notes */
-.ai-card { background: linear-gradient(160deg, var(--t-lilac), var(--card) 62%); border-color: color-mix(in srgb, var(--t-lilac-ink) 28%, var(--line)); }
-.ai-card .card-head h2 .ic { color: var(--t-lilac-ink); }
-.ai-badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--t-lilac); color: var(--t-lilac-ink); white-space: nowrap; }
-.ai-obs { align-items: start; }
-.ai-obs .pill { white-space: nowrap; }
-.btn.ai-btn { width: 100%; background: var(--t-lilac); color: var(--t-lilac-ink); }
-.btn.ai-btn:disabled, .link-btn:disabled { opacity: 0.6; cursor: default; }
-.link-btn { background: none; border: 0; padding: 4px 2px; font: inherit; font-weight: 700; color: var(--t-lilac-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-@media (prefers-reduced-motion: no-preference) {
-  .ai-busy .i-spark { animation: i-twinkle 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-  .ai-busy .i-spark-2 { animation-delay: 0.3s; }
-}
+
+/* product photos and the shelf */
+.thumb { display: inline-block; flex: none; overflow: hidden; background: var(--card-2); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shelf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-top: 10px; }
+.shelf-item { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); text-decoration: none; color: var(--ink); min-width: 0; }
+.shelf-item > .thumb, .shelf-item > .tile { width: 100% !important; height: auto !important; aspect-ratio: 1; margin-bottom: 6px; }
+.shelf-item.stopped { opacity: 0.6; }
+.shelf-name { font-weight: 750; font-size: 14.5px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.shelf-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-peek { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 2px; }
+.shelf-peek a { flex: none; text-decoration: none; }
+.peek-add { width: 64px; height: 64px; border-radius: 18px; border: 2px dashed var(--line-2); display: grid; place-items: center; color: var(--muted); }
+.search { width: 100%; min-height: 44px; padding: 10px 14px; border-radius: 14px; border: 1.5px solid var(--line-2); background: var(--card); color: var(--ink); font: inherit; }
+.scroll-x { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+.scroll-x .chip { flex: none; }
+.step .thumb, .step .tile { flex: none; }
+
+.product-photo .pp-frame { position: relative; border-radius: 20px; overflow: hidden; background: var(--card-2); aspect-ratio: 1; }
+.product-photo .pp-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.pp-empty { width: 100%; aspect-ratio: 4 / 3; border-radius: 20px; border: 2px dashed var(--line-2); background: var(--card-2); color: var(--ink-2); display: grid; place-content: center; justify-items: center; gap: 6px; font: inherit; cursor: pointer; }
+.pp-empty b { font-size: 17px; }
+.pp-scan { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--t-lilac) 70%, transparent) 50%, transparent 100%); background-size: 100% 40%; background-repeat: no-repeat; animation: pp-scan 1.4s ease-in-out infinite; }
+@keyframes pp-scan { from { background-position: 0 -40%; } to { background-position: 0 140%; } }
+@media (prefers-reduced-motion: reduce) { .pp-scan { animation: none; background-position: 0 50%; } }
+.reading-note { display: flex; gap: 6px; align-items: center; margin-top: 10px; color: var(--t-lilac-ink); font-weight: 650; }
+.product-photo .error { margin-top: 10px; }
+.filled-tag { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--t-lilac); color: var(--t-lilac-ink); font-size: 11px; font-weight: 700; vertical-align: 1px; }

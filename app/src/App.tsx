@@ -8,14 +8,10 @@ import { Logo } from './components/Logo'
 import { UiProvider } from './components/Ui'
 import { AuthPage } from './pages/AuthPage'
 import { TodayPage } from './pages/TodayPage'
-import { CheckInPage } from './pages/CheckInPage'
-import { JournalPage } from './pages/JournalPage'
-import { DayPage } from './pages/DayPage'
-import { ComparePage } from './pages/ComparePage'
-import { CarePage } from './pages/CarePage'
+import { ShelfPage } from './pages/ShelfPage'
+import { RoutinePage } from './pages/RoutinePage'
 import { ProductPage } from './pages/ProductPage'
 import { SettingsPage } from './pages/SettingsPage'
-import { OnboardingPage } from './pages/OnboardingPage'
 
 // how long the butterfly's entrance plays before the app shows, and its fade
 const INTRO_MS = 2000
@@ -75,31 +71,25 @@ function Intro() {
 }
 
 function Ready() {
-  const { loading, error, data } = useStore()
+  const { loading, error } = useStore()
   if (loading) return <Splash />
   if (error)
     return (
       <div className="page plain center" style={{ alignItems: 'center', paddingTop: 80 }}>
         <Logo width={120} />
-        <p style={{ fontWeight: 700 }}>Couldn’t load your journal</p>
+        <p style={{ fontWeight: 700 }}>Couldn’t load your shelf</p>
         <p className="small muted">{error}</p>
         <button className="btn soft" onClick={() => location.reload()}>Try again</button>
       </div>
     )
-  if (!data.settings.onboarded_at) return <OnboardingPage />
   return (
     <Routes>
-      <Route path="/welcome" element={<OnboardingPage again />} />
-      <Route path="/check-in" element={<CheckInPage />} />
-      <Route path="/check-in/:day" element={<CheckInPage />} />
-      <Route path="/journal/:day" element={<DayPage />} />
       <Route path="/products/:id" element={<ProductPage />} />
-      <Route path="/settings" element={<SettingsPage />} />
       <Route element={<Layout />}>
         <Route path="/" element={<TodayPage />} />
-        <Route path="/journal" element={<JournalPage />} />
-        <Route path="/compare" element={<ComparePage />} />
-        <Route path="/care" element={<CarePage />} />
+        <Route path="/shelf" element={<ShelfPage />} />
+        <Route path="/routine" element={<RoutinePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
