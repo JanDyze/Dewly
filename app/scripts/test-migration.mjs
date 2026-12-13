@@ -1,5 +1,5 @@
 // Checks Dewly's migration on an in-process Postgres (PGlite) with stand-ins for Supabase's auth and storage:
-// defaults, constraints, row-level security and the same-owner triggers, as two users. No Docker needed.
+// AI looks and their monthly limit, defaults, constraints, row-level security and the same-owner triggers, as two users. No Docker needed.
 // Run: npm run test:db
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
@@ -21,7 +21,8 @@ await db.exec(`
 `)
 const sql = readFileSync(new URL('../../../MigraineTracker/supabase/migrations/20261212000000_dewly_schema.sql', import.meta.url), 'utf8')
 await db.exec(sql)
-console.log('migration applied')
+await db.exec(readFileSync(new URL('../../../MigraineTracker/supabase/migrations/20261214000000_dewly_ai.sql', import.meta.url), 'utf8'))
+console.log('migrations applied')
 
 let ok = 0, bad = 0
 const as = async (user, q, params) => {
@@ -76,6 +77,32 @@ await expect('anon cannot read checkins', async () => {
   await db.exec(`reset role; set role anon;`)
   await db.query('select * from dewly.checkins')
 }, true)
+const asService = async (q, params) => {
+  await db.exec('reset role; set role service_role;')
+  return db.query(q, params)
+}
+await expect('A: cannot write an AI look themselves', () => as(A, `insert into dewly.assessments (user_id, kind, day, model, result) values ('${A}', 'day', '2026-12-14', 'x', '{}')`), true)
+await expect('service: saves an AI look for A', () => asService(`insert into dewly.assessments (user_id, kind, day, model, result) values ('${A}', 'day', '2026-12-14', 'claude-opus-5-5', '{"summary":"Calm"}')`))
+await expect('service: a comparison needs its before day, earlier than the after day', () => asService(`insert into dewly.assessments (user_id, kind, day, before_day, model, result) values ('${A}', 'compare', '2026-12-01', '2026-12-14', 'x', '{}')`), true)
+await expect('A reads own AI look, B sees none', async () => {
+  const a = await as(A, 'select count(*)::int n from dewly.assessments')
+  const b = await as(B, 'select count(*)::int n from dewly.assessments')
+  if (a.rows[0].n !== 1 || b.rows[0].n !== 0) throw new Error(`A ${a.rows[0].n}, B ${b.rows[0].n}`)
+})
+await expect('B cannot delete A’s AI look', async () => {
+  await as(B, 'delete from dewly.assessments')
+  const a = await as(A, 'select count(*)::int n from dewly.assessments')
+  if (a.rows[0].n !== 1) throw new Error('deleted')
+})
+await expect('A deletes own AI look', () => as(A, 'delete from dewly.assessments'))
+await expect('A cannot call use_ai', () => as(A, `select dewly.use_ai('${A}', -100, null)`), true)
+await expect('use_ai: counts to the cap, then refuses, and refunds', async () => {
+  const run = async (u, cap) => (await asService(`select dewly.use_ai('${A}', ${u}, ${cap})`)).rows[0].use_ai
+  const got = [await run(1, 2), await run(1, 2), await run(1, 2), await run(-1, 'null'), await run(1, 2), await run(-5, 'null')]
+  if (JSON.stringify(got) !== '[1,2,-1,1,2,0]') throw new Error(JSON.stringify(got))
+  const seen = await as(A, 'select units from dewly.ai_usage')
+  if (seen.rows[0].units !== 0) throw new Error('A cannot read own usage')
+})
 await db.exec('reset role')
 const pol = await db.query(`select count(*)::int n from pg_policies where tablename = 'objects' and policyname like 'Dewly:%'`)
 console.log(pol.rows[0].n === 4 ? 'ok   4 storage policies on dewly-photos' : `FAIL storage policies: ${pol.rows[0].n}`)

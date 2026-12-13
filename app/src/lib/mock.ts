@@ -5,6 +5,7 @@ import { addDays, today } from './dates'
 import type { Angle, Checkin, Data, Log, Photo, Product, Step } from './types'
 
 function readMock(): false | 'on' | 'new' {
+  if (typeof location === 'undefined') return false // tests
   const p = new URLSearchParams(location.search).get('mock')
   try {
     if (p === 'off') sessionStorage.removeItem('dewly.mock')
@@ -195,6 +196,7 @@ export function mockData(): Data {
       checkins: [], photos: [], products: [],
       steps: steps.filter((x) => ['Cleanse', 'Moisturize', 'Sunscreen'].includes(x.label)).map((x) => ({ ...x, product_id: null, created_at: `${now}T00:00:00` })),
       logs: [],
+      assessments: [],
     }
 
   // today isn't checked in yet, so the home screen invites it
@@ -204,5 +206,6 @@ export function mockData(): Data {
     checkins: checkins.filter((c) => c.day !== now),
     photos: photos.filter((ph) => !todays.includes(ph.checkin_id)),
     products, steps, logs,
+    assessments: [],
   }
 }

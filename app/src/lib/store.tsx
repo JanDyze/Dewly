@@ -7,7 +7,8 @@ import { mock, mockData, mockId } from './mock'
 import { shrink } from './photos'
 import { BUCKET, supabase } from './supabase'
 import { today } from './dates'
-import type { Angle, Checkin, Data, Log, Product, Settings, Step } from './types'
+import { requestLook, sampleLook, type LookRequest } from './ai'
+import type { AiUsage, Angle, Assessment, Checkin, Data, Log, Product, Settings, Step } from './types'
 
 export type CheckinInput = Omit<Checkin, 'id' | 'logged_at'>
 export type NewPhoto = { angle: Angle; file: Blob }
@@ -23,15 +24,18 @@ type Actions = {
   moveStep: (id: string, dir: -1 | 1) => Promise<void>
   toggleStep: (stepId: string, day?: string) => Promise<void>
   updateSettings: (patch: Partial<Settings>) => Promise<void>
+  /** Ask Claude to look at a day, or two days, and save what it says. */
+  lookWithAi: (req: LookRequest) => Promise<Assessment>
+  deleteLook: (id: string) => Promise<void>
 }
 
-type Store = { data: Data; loading: boolean; error: string | null } & Actions
+type Store = { data: Data; loading: boolean; error: string | null; aiUsage: AiUsage | null } & Actions
 
 const Ctx = createContext<Store | null>(null)
 
 const EMPTY: Data = {
   settings: { user_id: '', skin_type: null, focus: [], angles: ['front'], onboarded_at: null },
-  checkins: [], photos: [], products: [], steps: [], logs: [],
+  checkins: [], photos: [], products: [], steps: [], logs: [], assessments: [],
 }
 
 const byDayDesc = <T extends { day: string }>(a: T, b: T) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0)
@@ -46,13 +50,14 @@ async function load(): Promise<Data> {
   // a year and a half is plenty for every comparison; older rows stay in the database
   const since = new Date(Date.now() - 800 * 86_400_000).toISOString().slice(0, 10)
   const logsSince = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10)
-  const [s, c, ph, pr, st, lg] = await Promise.all([
+  const [s, c, ph, pr, st, lg, as] = await Promise.all([
     supabase.from('settings').select('user_id, skin_type, focus, angles, onboarded_at').single(),
     supabase.from('checkins').select('*').gte('day', since).order('day', { ascending: false }),
     supabase.from('photos').select('id, checkin_id, day, angle, path, taken_at').gte('day', since).order('day', { ascending: false }),
     supabase.from('products').select('*').order('created_at'),
     supabase.from('routine_steps').select('id, slot, label, product_id, days, sort, active, created_at').order('sort'),
     supabase.from('routine_logs').select('id, step_id, day, done_at').gte('day', logsSince),
+    supabase.from('assessments').select('id, kind, day, before_day, angle, model, result, created_at').order('created_at', { ascending: false }).limit(300),
   ])
   for (const r of [s, c, ph, pr, st, lg]) fail(r.error)
   return {
@@ -62,6 +67,8 @@ async function load(): Promise<Data> {
     products: pr.data as Product[],
     steps: st.data as Step[],
     logs: lg.data as Log[],
+    // AI looks are extra: if their table isn't there yet (migration not applied), the rest still loads
+    assessments: as.error ? [] : (as.data as Assessment[]),
   }
 }
 
@@ -71,6 +78,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(() => (mock ? mockData() : EMPTY))
   const [loading, setLoading] = useState(!mock)
   const [error, setError] = useState<string | null>(null)
+  const [aiUsage, setAiUsage] = useState<AiUsage | null>(null)
   // the latest data, for actions that read before they write
   const ref = useRef(data)
   useLayoutEffect(() => {
@@ -245,10 +253,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { user_id: _u, ...fields } = p
         fail((await supabase.from('settings').update(fields).eq('user_id', uid)).error)
       },
+
+      async lookWithAi(req) {
+        let made: Assessment
+        if (mock) {
+          await new Promise((r) => setTimeout(r, 1600)) // as if it took a moment to look
+          made = sampleLook(ref.current, req)
+          setAiUsage((u) => ({ used: (u?.used ?? 0) + 1, limit: 30 }))
+        } else {
+          const { assessment, usage } = await requestLook(req)
+          made = assessment
+          if (usage) setAiUsage(usage)
+        }
+        patch((d) => ({ ...d, assessments: [made, ...d.assessments] }))
+        return made
+      },
+
+      async deleteLook(id) {
+        patch((d) => ({ ...d, assessments: d.assessments.filter((a) => a.id !== id) }))
+        if (mock) return
+        fail((await supabase.from('assessments').delete().eq('id', id)).error)
+      },
     }
   }, [reload, uid])
 
-  const value = useMemo(() => ({ data, loading, error, ...actions }), [data, loading, error, actions])
+  const value = useMemo(() => ({ data, loading, error, aiUsage, ...actions }), [data, loading, error, aiUsage, actions])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 

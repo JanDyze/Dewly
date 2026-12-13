@@ -6,6 +6,7 @@ import { isDone, SLOTS, due } from '../lib/routine'
 import { Icon } from '../components/Icon'
 import { Meter, MiniWings } from '../components/Scale'
 import { PhotoView } from '../components/Photo'
+import { AiLookCard } from '../components/AiLookCard'
 import { TopBar, useConfirm, useToast } from '../components/Ui'
 
 /** One day in the journal: its photos, what was recorded, and the routine that day. */
@@ -78,6 +79,8 @@ export function DayPage() {
         )}
         {c.note && <p style={{ marginTop: 12, whiteSpace: 'pre-wrap' }}>{c.note}</p>}
       </section>
+
+      <AiLookCard req={{ kind: 'day', day }} blocked={photos.length ? undefined : 'Add a photo to this day and the AI can look at it.'} />
 
       {SLOTS.map((s) => {
         const list = due(data.steps, day, s.key)

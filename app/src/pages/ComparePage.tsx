@@ -6,6 +6,7 @@ import { ANGLES, changes, photoFor, ranges, summarize, verdict, type Period, typ
 import { Icon } from '../components/Icon'
 import { PhotoView } from '../components/Photo'
 import { BeforeAfter } from '../components/BeforeAfter'
+import { AiLookCard } from '../components/AiLookCard'
 import type { Angle, Photo } from '../lib/types'
 
 type Mode = Period | 'pick'
@@ -76,6 +77,8 @@ export function ComparePage() {
   const sub = (p: Photo | null, r: Range) => (p ? (mode === 'day' || mode === 'pick' ? dateWithYear(p.day) : `Latest photo: ${shortDate(p.day)}`) : r.from === r.to ? 'No photo that day' : 'No photo in this stretch')
 
   const canForward = mode !== 'pick' && shift(mode, anchor, 1) <= now
+  // the AI compares the two photos on screen, earlier first
+  const [early, late] = A && B ? [A.day, B.day].sort() : [null, null]
 
   return (
     <div className="page">
@@ -186,6 +189,12 @@ export function ComparePage() {
           Based on the levels you recorded{mode === 'pick' || mode === 'day' ? ' on those days' : ', averaged over each stretch'}. Light and angle change how photos look, so read them together with how your skin felt.
         </p>
       </section>
+
+      {early && late && early !== late ? (
+        <AiLookCard req={{ kind: 'compare', before: early, day: late, angle }} />
+      ) : (
+        <AiLookCard req={{ kind: 'day', day: late ?? now }} blocked="The AI compares two photos from different days. Pick two days with photos to compare them." />
+      )}
     </div>
   )
 }

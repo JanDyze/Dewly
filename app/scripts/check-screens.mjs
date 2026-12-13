@@ -74,6 +74,17 @@ await visit('/journal', 'day', async () => {
   await page.waitForTimeout(300)
 })
 
+// an AI look on a day and on a comparison (demo mode makes a sample look; nothing is sent)
+await page.getByRole('button', { name: 'Look with AI' }).click()
+await page.locator('.ai-card .pill').first().waitFor()
+await page.locator('.ai-card').scrollIntoViewIfNeeded()
+await shot(page, 'day-ai')
+await visit('/compare', 'compare-ai', async () => {
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
+  await page.getByRole('button', { name: 'Look with AI' }).click()
+  await page.locator('.ai-card .pill').first().waitFor()
+})
+
 // toggling a routine step and saving a check-in in demo mode
 await page.goto(`${BASE}/`)
 await page.waitForTimeout(400)

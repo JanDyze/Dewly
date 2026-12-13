@@ -386,3 +386,17 @@ table.data th { color: var(--muted); font-weight: 700; }
 .setting:first-child { border-top: 0; }
 .setting .ic { color: var(--brand-ink); }
 .empty { display: grid; place-items: center; gap: 10px; text-align: center; padding: 28px 16px; color: var(--muted); }
+
+/* AI looks: their own lilac tint and label, so they never read as the person's own notes */
+.ai-card { background: linear-gradient(160deg, var(--t-lilac), var(--card) 62%); border-color: color-mix(in srgb, var(--t-lilac-ink) 28%, var(--line)); }
+.ai-card .card-head h2 .ic { color: var(--t-lilac-ink); }
+.ai-badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--t-lilac); color: var(--t-lilac-ink); white-space: nowrap; }
+.ai-obs { align-items: start; }
+.ai-obs .pill { white-space: nowrap; }
+.btn.ai-btn { width: 100%; background: var(--t-lilac); color: var(--t-lilac-ink); }
+.btn.ai-btn:disabled, .link-btn:disabled { opacity: 0.6; cursor: default; }
+.link-btn { background: none; border: 0; padding: 4px 2px; font: inherit; font-weight: 700; color: var(--t-lilac-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ai-busy .i-spark { animation: i-twinkle 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .ai-busy .i-spark-2 { animation-delay: 0.3s; }
+}

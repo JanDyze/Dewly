@@ -65,6 +65,27 @@ export type Step = {
 
 export type Log = { id: string; step_id: string; day: string; done_at: string }
 
+/** What Claude saw, saved by the dewly-analyze function (MigraineTracker/supabase/functions/dewly-analyze). */
+export type AiLook = 'calmer' | 'busier' | 'about the same' | 'visible' | 'faint' | 'not seen' | 'unclear'
+export type AiResult = {
+  summary: string
+  observations: { topic: 'overall' | Metric; look: AiLook; note: string }[]
+  your_notes: string
+  photo_quality: string
+  tips: string[]
+}
+export type Assessment = {
+  id: string
+  kind: 'day' | 'compare'
+  day: string // the day looked at, or the "after" day
+  before_day: string | null
+  angle: Angle | null
+  model: string
+  result: AiResult
+  created_at: string
+}
+export type AiUsage = { used: number; limit: number | null }
+
 export type Data = {
   settings: Settings
   checkins: Checkin[] // newest first
@@ -72,4 +93,5 @@ export type Data = {
   products: Product[]
   steps: Step[]
   logs: Log[]
+  assessments: Assessment[] // newest first; kept apart from what the person recorded
 }
