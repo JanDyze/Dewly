@@ -1,0 +1,35 @@
+{
+  "name": "dewly",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "icons": "node scripts/make-icons.mjs",
+    "check": "node scripts/check-screens.mjs",
+    "test:db": "node scripts/test-migration.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.2.0",
+    "@supabase/supabase-js": "^2.118.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.16",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "oxlint": "^1.81.0",
+    "playwright-core": "1.49.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0",
+    "vitest": "4.1.12"
+  }
+}

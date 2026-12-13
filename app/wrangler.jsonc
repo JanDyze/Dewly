@@ -1,0 +1,10 @@
+// Cloudflare Workers: serves the built app (dist/) as static files, like Might and Manna. Every unknown path
+// gets index.html so React Router can handle /journal/2026-12-12 and so on. Cache rules: public/_headers.
+{
+  "name": "dewly",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

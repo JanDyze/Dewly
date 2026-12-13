@@ -1,0 +1,67 @@
+/* Dewly's icons (components/Icon.tsx): tinted bodies and small motions. A motion plays on .play (an active tab,
+   a chosen chip) and on hover where there is one. */
+
+.ic { display: block; flex: none; overflow: visible; }
+.ic .i-fill { fill: currentColor; fill-opacity: 0.18; stroke: none; }
+.ic .i-line { fill: none; }
+.ic circle.i-fill.i-line { stroke: currentColor; }
+.ic .i-dot { fill: currentColor; stroke: none; }
+.ic * { transform-box: fill-box; transform-origin: center; }
+/* a drawn mirror (transform attribute) must flip about the drawing's own origin, not its centre */
+.ic g[transform] { transform-box: view-box; transform-origin: 0 0; }
+
+/* tiles: a soft square in one of six tones; the ink keeps 3:1 against its tile */
+.tile { display: inline-grid; place-items: center; flex: none; }
+.tone-peach { background: var(--t-peach); color: var(--t-peach-ink); }
+.tone-blush { background: var(--t-blush); color: var(--t-blush-ink); }
+.tone-sage { background: var(--t-sage); color: var(--t-sage-ink); }
+.tone-sand { background: var(--t-sand); color: var(--t-sand-ink); }
+.tone-sky { background: var(--t-sky); color: var(--t-sky-ink); }
+.tone-lilac { background: var(--t-lilac); color: var(--t-lilac-ink); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .play .i-wing-r, :is(button, a):hover > .ic .i-wing-r { animation: i-flap-r 0.9s ease-in-out; transform-origin: 0% 50%; }
+  .play .i-wing-l, :is(button, a):hover > .ic .i-wing-l { animation: i-flap-l 0.9s ease-in-out; transform-origin: 100% 50%; }
+  .play .i-rays { animation: i-spin 1.2s cubic-bezier(0.3, 0.7, 0.3, 1); }
+  .play .i-spark { animation: i-twinkle 0.9s ease-in-out; }
+  .play .i-spark-2 { animation-delay: 0.2s; }
+  .play .i-drop, .play .i-falling { animation: i-drop 0.8s cubic-bezier(0.3, 0.6, 0.4, 1.4); }
+  .play .i-bubbles { animation: i-rise 1s ease-out; }
+  .play .i-moon { animation: i-rock 1s ease-in-out; }
+  .play .i-split { animation: i-nudge 0.9s ease-in-out; }
+  .play .i-back { animation: i-peek 0.8s ease-out; }
+  .play .i-flame { animation: i-flicker 0.9s ease-in-out; transform-origin: 50% 100%; }
+  .play .i-wave { animation: i-sway 1s ease-in-out; }
+  .play .i-zz { animation: i-rise 1.1s ease-out; }
+  .play .i-turn { animation: i-spin 1s ease-in-out; }
+  .play .i-plane { animation: i-fly 1s ease-in-out; }
+  .play .i-heart { animation: i-beat 0.8s ease-in-out; }
+  .play .i-leaf { animation: i-rock 1s ease-in-out; transform-origin: 0% 100%; }
+  .play .i-tick { stroke-dasharray: 24; animation: i-draw 0.45s ease-out; }
+  .play .i-lens { animation: i-beat 0.6s ease-in-out; }
+  .play .i-cloud { animation: i-sway 1.2s ease-in-out; }
+  .play .i-lift { animation: i-lift 0.8s ease-in-out; }
+  .play .i-eyes, .play .i-lid { animation: i-blink 0.9s ease-in-out; }
+  .play .i-glint { animation: i-twinkle 0.8s ease-in-out; }
+  .play .i-trend { stroke-dasharray: 30; animation: i-draw 0.8s ease-out; }
+  .play .i-grains { animation: i-rise 0.9s ease-out; }
+  .play .i-cog { animation: i-spin 1.2s ease-in-out; }
+  .play .i-bullet { animation: i-lift 0.8s ease-in-out; }
+}
+
+@keyframes i-flap-r { 0%, 100% { transform: none; } 35% { transform: scaleX(0.45); } 65% { transform: scaleX(0.9); } }
+@keyframes i-flap-l { 0%, 100% { transform: none; } 35% { transform: scaleX(0.45); } 65% { transform: scaleX(0.9); } }
+@keyframes i-spin { from { transform: rotate(0); } to { transform: rotate(90deg); } }
+@keyframes i-twinkle { 0%, 100% { transform: none; opacity: 1; } 40% { transform: scale(0.4) rotate(45deg); opacity: 0.4; } 70% { transform: scale(1.25); opacity: 1; } }
+@keyframes i-drop { 0% { transform: translateY(-3px); opacity: 0; } 60% { transform: translateY(1px); opacity: 1; } 100% { transform: none; } }
+@keyframes i-rise { 0% { transform: translateY(4px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes i-rock { 0%, 100% { transform: none; } 30% { transform: rotate(-14deg); } 65% { transform: rotate(8deg); } }
+@keyframes i-nudge { 0%, 100% { transform: none; } 30% { transform: translateX(-1.5px); } 65% { transform: translateX(1.5px); } }
+@keyframes i-peek { from { transform: translate(-2px, 2px); opacity: 0.3; } to { transform: none; opacity: 1; } }
+@keyframes i-flicker { 0%, 100% { transform: none; } 25% { transform: scale(0.94, 1.08); } 50% { transform: scale(1.04, 0.95); } 75% { transform: scale(0.98, 1.04); } }
+@keyframes i-sway { 0%, 100% { transform: none; } 50% { transform: translateX(1.5px); } }
+@keyframes i-fly { 0%, 100% { transform: none; } 50% { transform: translate(2px, -2px); } }
+@keyframes i-beat { 0%, 100% { transform: none; } 30% { transform: scale(1.18); } 60% { transform: scale(0.96); } }
+@keyframes i-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes i-lift { 0%, 100% { transform: none; } 45% { transform: translateY(-2.5px); } }
+@keyframes i-blink { 0%, 100% { transform: none; } 45% { transform: scaleY(0.15); } }
