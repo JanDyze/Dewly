@@ -6,7 +6,7 @@
  *   the rest – served from cache and refreshed in the background
  * Bump VERSION to drop every old cache on the next visit.
  */
-const VERSION = 'dewly-v2'
+const VERSION = 'dewly-v3'
 const SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/apple-touch-icon.png']
 
 self.addEventListener('install', (event) => {
