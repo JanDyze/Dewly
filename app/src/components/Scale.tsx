@@ -1,5 +1,6 @@
 import { LEVELS, OVERALL } from '../lib/skin'
 import { Icon } from './Icon'
+import { WING } from './Logo'
 
 /** 0–4 for one concern, as five tappable words. Tapping the chosen one again clears it. */
 export function Scale({ value, onChange, label, icon }: { value: number | null; onChange: (v: number | null) => void; label: string; icon: string }) {
@@ -38,12 +39,12 @@ export function OverallPicker({ value, onChange }: { value: number | null; onCha
 export function MiniWings({ open, active = false, size = 34 }: { open: number; active?: boolean; size?: number }) {
   return (
     <svg className="bfly" data-active={active || undefined} width={size} height={size * 0.8} viewBox="0 0 120 100" aria-hidden="true">
-      <g style={{ transform: `scaleX(${open})`, transformOrigin: '60px 60px' }}>
-        <path d="M62.5 61C59.5 44 60 22 69 11.5 75 4.5 88.5 2.5 101.5 3 104 20 97 41 85 52.5 79 58 71 61 62.5 61Z" fill="var(--wing-bottom)" />
-        <path d="M62.5 66.5C69 63 79.5 63 85 68.5 90.5 74.5 89 85.5 81.5 90 74.5 94 67 90.5 64 83.5 62 78.5 61.8 72 62.5 66.5Z" fill="var(--wing-top)" />
+      <g style={{ transform: `scaleX(${open})`, transformOrigin: '60px 68px' }}>
+        <path d={WING.upper} fill="var(--wing-bottom)" />
+        <path d={WING.lower} fill="var(--wing-top)" />
         <g transform="matrix(-1 0 0 1 120 0)">
-          <path d="M62.5 61C59.5 44 60 22 69 11.5 75 4.5 88.5 2.5 101.5 3 104 20 97 41 85 52.5 79 58 71 61 62.5 61Z" fill="var(--wing-bottom)" />
-          <path d="M62.5 66.5C69 63 79.5 63 85 68.5 90.5 74.5 89 85.5 81.5 90 74.5 94 67 90.5 64 83.5 62 78.5 61.8 72 62.5 66.5Z" fill="var(--wing-top)" />
+          <path d={WING.upper} fill="var(--wing-bottom)" />
+          <path d={WING.lower} fill="var(--wing-top)" />
         </g>
       </g>
     </svg>

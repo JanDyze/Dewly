@@ -18,7 +18,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { OnboardingPage } from './pages/OnboardingPage'
 
 // how long the butterfly's entrance plays before the app shows, and its fade
-const INTRO_MS = 2300
+const INTRO_MS = 2000
 const INTRO_FADE_MS = 450
 
 function Gate() {

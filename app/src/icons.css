@@ -49,8 +49,8 @@
   .play .i-bullet { animation: i-lift 0.8s ease-in-out; }
 }
 
-@keyframes i-flap-r { 0%, 100% { transform: none; } 35% { transform: scaleX(0.45); } 65% { transform: scaleX(0.9); } }
-@keyframes i-flap-l { 0%, 100% { transform: none; } 35% { transform: scaleX(0.45); } 65% { transform: scaleX(0.9); } }
+@keyframes i-flap-r { 0%, 100% { transform: none; } 30% { transform: scaleX(0.35) skewY(-10deg); } 60% { transform: none; } 80% { transform: scaleX(0.7) skewY(-5deg); } }
+@keyframes i-flap-l { 0%, 100% { transform: none; } 30% { transform: scaleX(0.35) skewY(10deg); } 60% { transform: none; } 80% { transform: scaleX(0.7) skewY(5deg); } }
 @keyframes i-spin { from { transform: rotate(0); } to { transform: rotate(90deg); } }
 @keyframes i-twinkle { 0%, 100% { transform: none; opacity: 1; } 40% { transform: scale(0.4) rotate(45deg); opacity: 0.4; } 70% { transform: scale(1.25); opacity: 1; } }
 @keyframes i-drop { 0% { transform: translateY(-3px); opacity: 0; } 60% { transform: translateY(1px); opacity: 1; } 100% { transform: none; } }

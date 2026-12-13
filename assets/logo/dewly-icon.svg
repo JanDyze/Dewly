@@ -1,18 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <title>Dewly</title>
-  <defs>
-    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f3bda7"/>
-      <stop offset="1" stop-color="#e7a084"/>
-    </linearGradient>
-  </defs>
-  <rect width="120" height="120" rx="28" fill="#fbf1e7"/>
-  <g transform="translate(6 16) scale(0.9)">
-    <path d="M62.5 61C59.5 44 60 22 69 11.5 75 4.5 88.5 2.5 101.5 3 104 20 97 41 85 52.5 79 58 71 61 62.5 61Z" fill="url(#w)"/>
-    <path d="M62.5 66.5C69 63 79.5 63 85 68.5 90.5 74.5 89 85.5 81.5 90 74.5 94 67 90.5 64 83.5 62 78.5 61.8 72 62.5 66.5Z" fill="#f0b9a3"/>
-    <g transform="matrix(-1 0 0 1 120 0)">
-      <path d="M62.5 61C59.5 44 60 22 69 11.5 75 4.5 88.5 2.5 101.5 3 104 20 97 41 85 52.5 79 58 71 61 62.5 61Z" fill="url(#w)"/>
-      <path d="M62.5 66.5C69 63 79.5 63 85 68.5 90.5 74.5 89 85.5 81.5 90 74.5 94 67 90.5 64 83.5 62 78.5 61.8 72 62.5 66.5Z" fill="#f0b9a3"/>
-    </g>
-  </g>
-</svg>
+<svg role="img" aria-label="Dewly" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3bda7"/><stop offset="1" stop-color="#e7a084"/></linearGradient>
+  <radialGradient id="bg" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#fdf6ef"/><stop offset="1" stop-color="#f8ebdf"/></radialGradient></defs>
+  <rect width="120" height="120" rx="27" fill="url(#bg)"/>
+  <g transform="translate(8.399999999999999 17) scale(0.86)">
+    <path d="M62 68.5C61 39 77 12 106 11Q117.5 10.2 116.3 18C114.5 37 104.5 52.5 92.5 57.8C86 60 76 60.3 70.2 60.9C65.6 61.6 62.5 64.3 62 68.5Z" fill="url(#w)"/><path d="M62.4 80.6C62.4 72 69.2 63.4 79 63C87 62.6 92.6 66.6 92.2 72.6C91.8 80.2 85 88 77.6 88.6C70.6 89.2 64.8 86.2 62.4 80.6Z" fill="#f0b9a3"/>
+    <g transform="matrix(-1 0 0 1 120 0)"><path d="M62 68.5C61 39 77 12 106 11Q117.5 10.2 116.3 18C114.5 37 104.5 52.5 92.5 57.8C86 60 76 60.3 70.2 60.9C65.6 61.6 62.5 64.3 62 68.5Z" fill="url(#w)"/><path d="M62.4 80.6C62.4 72 69.2 63.4 79 63C87 62.6 92.6 66.6 92.2 72.6C91.8 80.2 85 88 77.6 88.6C70.6 89.2 64.8 86.2 62.4 80.6Z" fill="#f0b9a3"/></g>
+  </g></svg>
